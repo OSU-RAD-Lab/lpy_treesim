@@ -92,7 +92,7 @@ class TreeSimulationBase(ABC):
         self.snapshot_iteration: int = 0
         self.freeze_for_snapshot = False
 
-        # These are set in the start iteration method
+        # These are set in the start iteration method and are used in the per-year tree generation
         self.end_bud_growth: bool = False
         self.end_growth: bool = False
         self.generate_geometry: bool = False  # Set to True when ready for lstring to have geom
@@ -129,9 +129,10 @@ class TreeSimulationBase(ABC):
         @param branch_hierarchy - the current branch hierarchy as a dictionary """
 
         self.current_iteration = get_iteration_number()
-        
+
+        # For debuging
         # print(f'Base Iteration {self.current_iteration} Starting')
-        #print(f'Base snapshot_iteration {self.snapshot_iteration}')
+        # print(f'Base snapshot_iteration {self.snapshot_iteration}')
 
         if self.config.get_snapshot(self.current_iteration) and self.freeze_for_snapshot == False:
             print("deepcopying branch_hierarchy and map_names_to_branches")
@@ -142,6 +143,7 @@ class TreeSimulationBase(ABC):
         if self.freeze_for_snapshot:
                 if self.snapshot_iteration == 5:
                     print("RESET to continue")
+                    # Reseting variables to continue tree generation after generating a snapshot tree
                     self.end_bud_growth = False
                     self.end_growth = False
                     self.generate_geometry = False
@@ -170,7 +172,8 @@ class TreeSimulationBase(ABC):
                         # First, freeze budding (do not generate any new bud sites)
                         print("ENDING budding")
                         self.end_bud_growth = True
-                        
+
+                    # Not completely sure why this got commented out    
                     #if self.snapshot_iteration >= 3:
                         # Next, freeze bud growth (no new branches/spurs from buds)
                         #print("ENDING growth")
@@ -201,7 +204,8 @@ class TreeSimulationBase(ABC):
                 print("Final STARTING geometry")
                 self.generate_geometry = True
 
-        # If we haven't added the attractor for the main trunks, do so - this should happen on the first iteration
+        # If we haven't added the attractor for the main trunks, do so - this should happen on the 
+        # first iteration
         for indx, trunk in enumerate(branch_hierarchy["root"]):
             if not trunk.tying.wire_attach and len(self.trunk_attractor) > indx:
                 trunk.tying.wire_attach = self.trunk_attractor[indx]
@@ -262,8 +266,11 @@ class TreeSimulationBase(ABC):
         #   summer pruning
         if sim_config.do_pruning(self.current_iteration):
 
+            # If the cuts that are made should be marked (LTR is only run when marking becuase it does not
+            # acctually make any cuts). Currently 2 files are generated for each snapshot tree. One for marking
+            # and one that just has the cuts.
             if self.mark:
-                # Pruning that happens every year (currently set to every 28 iterations
+                # Pruning that happens every year (currently set to every 28 iterations)
 
                 # ltr should run first
                 print('RUNNING MARKING LTR')
@@ -282,14 +289,14 @@ class TreeSimulationBase(ABC):
                 ltr_results = ltr.simulate_ltr_pruning(tcsa_cm2=tcsa, limb_metrics=limb_metrics, target_ltr=0.5)
 
                 
-                # Standard yearly structural pruning
+                # Standard yearly structural pruning, this is where the changes marcus and forrest made interface
                 print("MARKING CUTS")
                 prune_tree(self,
                             branch_hierarchy=branch_hierarchy, 
                             map_names_to_branches=map_names_to_branches,
                             mark = True)
 
-
+            # Pruning without marking (LTR not run)
             else:
                 print('PRUNING TREE WITHOUT MARKING')
                 prune_tree(self,
@@ -318,6 +325,7 @@ class TreeSimulationBase(ABC):
                 if bud_site.branch_child:
                     branches.append(bud_site.branch_child)
         return branches
+    
     # Heavily commented since I won't be continuing my work in the lab. Hopefully this and the little write up is helpful - Marcus
     def get_energy_matrix(self, branches: list, flagged_branch_ids: list[int] = None) -> tuple[np.ndarray, list[int], list]:
         """
@@ -531,6 +539,7 @@ class TreeSimulationBase(ABC):
                 # Overwrite the wire's default '-1' empty ID with the branch's ID. 
                 # This locks the wire, preventing the energy matrix from evaluating it in future years.
                 wire_attach.branch_id = branch_id
+
     def test_assignment_viability(self, energy_matrix, wire_ids: list, branches: list) -> dict:
         """
         Runs the algorithm without mutating objects to validate viability.

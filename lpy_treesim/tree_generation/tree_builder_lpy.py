@@ -200,9 +200,8 @@ class TreeBuilder:
                              color: list = [255, 0, 0, 255], 
                              height = 0.005):
         """Function to generate the cylinders that are used to mark locations on the tree
-        after the tree mesh has been generated. """
+        after the tree mesh has been generated. Returns cylinder mesh based on the parameters."""
         
-        #mag = np.linalg.norm(vector)
         # Rotation that maps cylinder z-axis [0,0,1] to the desired direction
         transform = trimesh.geometry.align_vectors([0.0, 0.0, 1.0], normal_vector)
         # Build 4x4 transform (rotation and translation to midpoint)
@@ -231,6 +230,7 @@ class TreeBuilder:
         lstring = self.__lsystem.axiom
         usd_path = "no_usd_path"
 
+        # Could not get this to work
         if self.b_interactive:
             """Suppose to bring up a window. Whether or not it does depends on OS"""
             Viewer.start() # type: ignore
@@ -248,6 +248,7 @@ class TreeBuilder:
 
         num_iter_per_year = self.__lsystem.simulation_config.num_iter_per_year
 
+        # While the tree iteration number is less then the max iteration length
         while iteration <= self.__lsystem.derivationLength:
 
         #for iteration in range(self.__lsystem.derivationLength):
@@ -261,7 +262,7 @@ class TreeBuilder:
             # One iteration - replace symbols
             #self.make_string_readable(str(lstring))
 
-            if (iteration % (num_iter_per_year)) == (num_iter_per_year - 1):  #and iteration != 0:
+            if (iteration % (num_iter_per_year)) == (num_iter_per_year - 1):
                 if iteration < self.__lsystem.derivationLength - 4:
                     print("Deriving lstring copy")
                     snapshot_start = True
@@ -433,6 +434,7 @@ class TreeBuilder:
                 scene.export(out_name)
                 print(f"Exported year file: {out_name}")
 
+                # Not sure if the meta data export is working
                 if self.args.meta_data:
                     import json
                     metadata_path = self.args.output_dir / str(year) + "year_" + str(naming.metadata_filename(index))
@@ -445,12 +447,14 @@ class TreeBuilder:
                 else:
                     metadata_path = None
             
-                    
+            # Internal iteration counter for interations to know how many snapshots iteration have
+            # been completed.     
             if snapshot_start:
                 snapshot_iteration += 1
             else:
                 snapshot_iteration = 0
                 
+            # Internal iteration counter. Counts every iteration.
             iteration += 1
 
 

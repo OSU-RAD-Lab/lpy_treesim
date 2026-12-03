@@ -178,6 +178,7 @@ class TreeBuilder:
                 print(f"Problem: {branch_name} is alive but not in hierarchy")
 
     def check_string(self, lstring: str):
+        # Report modules that refer to wood/spur names missing from the hierarchy.
         find_wood = lstring.split("WoodStart")
         for string_bit in find_wood[1:]:
             if not string_bit[0] == "(":
@@ -213,7 +214,8 @@ class TreeBuilder:
         return marker
 
     # Most of the changes in this file made to generate the tree per year are in the 
-    # this generate_tree function
+    # this generate_tree function. This function contains the yearly 
+    # snapshot, mesh export, and marker export logic.
     def generate_tree(self, 
                       naming: str, 
                       index: int, 
@@ -239,7 +241,8 @@ class TreeBuilder:
         #  Roughly 28 iterations per year, 3-5 years (depending on SimulationConfig parameters)
         b_check_string = False
 
-        # variables for snapshot logic
+        # Snapshot state tracks whether lstring is on a frozen branch and how
+        # many iterations remain before derivation resumes from that snapshot.
         year = 0
         snapshot_start = False
         snapshot_iteration = 0
@@ -251,11 +254,6 @@ class TreeBuilder:
 
         # While the tree iteration number is less then the max iteration length
         while iteration <= self.__lsystem.derivationLength:
-
-        # Debuging purposes to print out the iteration number variables
-        #for iteration in range(self.__lsystem.derivationLength):
-            #print(f"Iteration {iteration}")
-            #print(f"Lpy Iteration {self.__lsystem.context().getIterationNb()}")
 
             if b_check_string:
                 self.check_string(str(lstring))
@@ -284,12 +282,12 @@ class TreeBuilder:
                 lstring = self.__lsystem.derive(frozen_lstring, iteration, 1)
                 print(f"Frozen lstring derived")
 
-            # Just derive whichever lstring is last being used
+            # Derive whichever lstring is last being used
             else:
                 lstring = self.__lsystem.derive(lstring, iteration, 1)
                 #print("lstring derived")
 
-            # Check
+            # Check if there is pruning cuts in the lstring
             if "%" in str(lstring):
                 print("PRUNING cuts found in string")
                 self.check_tree()
@@ -305,7 +303,9 @@ class TreeBuilder:
                 Viewer.display(scene) # type: ignore
                 input("Press Enter to continue...")
 
-            if snapshot_iteration == SNAPSHOT_ITER_TO_GENERATE or iteration == (self.__lsystem.derivationLength): # Change back to 1
+            # Export on the configured snapshot delay or on the final derivation
+            # iteration, so the first and final yearly states are both captured.
+            if snapshot_iteration == SNAPSHOT_ITER_TO_GENERATE or iteration == (self.__lsystem.derivationLength):
                 year += 1
                 print(f'Generating Tree on Iteration {iteration}')
                 # String and scene (which has geometry)
@@ -369,6 +369,7 @@ class TreeBuilder:
                 scene = trimesh.Scene()
                 scene.add_geometry(mesh_existing, node_name="base_tree")
 
+                # Marked locations are grouped by generation year.
                 df = pd.read_csv(str(Path(__file__).resolve().parents[1] / "tie_prune" / "pruning_algo" / "marked_locations.csv"))
 
                 df = df[df['Year'] == year]
@@ -379,11 +380,11 @@ class TreeBuilder:
                     start_coord = np.array([row.Norm_x1, row.Norm_y1, row.Norm_z1], dtype=float)
                     end_coord = np.array([row.Norm_x2, row.Norm_y2, row.Norm_z2], dtype=float)
                     
-                    # Calculate the direction the branch is growing outward
+                    # Use the marked normal segment to determine outward branch direction.
                     branch_vector = end_coord - start_coord
                     branch_length = np.linalg.norm(branch_vector)
                     
-                    # Slide the marker 2cm up the branch to clear the trunk
+                    # Offset 6 cm along the branch direction to keep the marker clear of the trunk.
                     offset_distance = 0.006 
                     if branch_length > 0:
                         branch_direction = branch_vector / branch_length
@@ -391,20 +392,15 @@ class TreeBuilder:
                     else:
                         location = tuple(base_location)
                     
-                    
                     normal_vector = branch_vector #np.array([1.0, 0.0, 0.0], dtype=float)
-                
-                    # Grab the single values
                     item_type = row.Type
                     
-                    # Disc Sizing 
+                    # Disc Sizing (used for marking) and transparency
                     # Slightly wider than the branch so it's visible, but not massive
                     radius = row.Radius + 0.03  
-                    # Trying to make the disc thinner
                     disc_height = 0.01
                     TRANSPARENCY = 150
-                    # Marker radius and height are explicitly passed here
-                    # Changed flag_for_no_replace to primary_without_replacement
+                    # Each marker type has a distinct color and may use a cylinder or sphere.
                     if item_type == "bud_spacing":
                         marker = trimesh.creation.icosphere(subdivisions=2, radius=radius)
                         marker.visual.face_colors = [0, 100, 200, 70]
@@ -442,7 +438,7 @@ class TreeBuilder:
                 scene.export(out_name)
                 print(f"Exported year file: {out_name}")
 
-                # Not sure if the meta data export is working
+                # Not sure if the metadata export is working
                 if self.args.meta_data:
                     import json
                     metadata_path = self.args.output_dir / str(year) + "year_" + str(naming.metadata_filename(index))
@@ -455,14 +451,14 @@ class TreeBuilder:
                 else:
                     metadata_path = None
             
-            # Internal iteration counter for interations to know how many snapshots iteration have
-            # been completed.     
+            # Track consecutive snapshot iterations independently from the
+            # absolute derivation iteration.
             if snapshot_start:
                 snapshot_iteration += 1
             else:
                 snapshot_iteration = 0
                 
-            # Internal iteration counter. Counts every iteration.
+            # Advance the absolute derivation counter.
             iteration += 1
 
 

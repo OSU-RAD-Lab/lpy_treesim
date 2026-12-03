@@ -239,21 +239,23 @@ class TreeBuilder:
         #  Roughly 28 iterations per year, 3-5 years (depending on SimulationConfig parameters)
         b_check_string = False
 
-        # local variables for snapshot logic, probably should not be hardcoded
+        # variables for snapshot logic
         year = 0
         snapshot_start = False
         snapshot_iteration = 0
         iteration = 0
         SNAPSHOT_ITER_TO_GENERATE = 3
 
+        # Get the number of iteration per year so we know when to run the snapshot generation
         num_iter_per_year = self.__lsystem.simulation_config.num_iter_per_year
 
         # While the tree iteration number is less then the max iteration length
         while iteration <= self.__lsystem.derivationLength:
 
+        # Debuging purposes to print out the iteration number variables
         #for iteration in range(self.__lsystem.derivationLength):
             #print(f"Iteration {iteration}")
-            # print(f"Lpy Iteration {self.__lsystem.context().getIterationNb()}")
+            #print(f"Lpy Iteration {self.__lsystem.context().getIterationNb()}")
 
             if b_check_string:
                 self.check_string(str(lstring))
@@ -262,6 +264,7 @@ class TreeBuilder:
             # One iteration - replace symbols
             #self.make_string_readable(str(lstring))
 
+            # Derive an lstring copy when condition to generate a snapshot tree are met
             if (iteration % (num_iter_per_year)) == (num_iter_per_year - 1):
                 if iteration < self.__lsystem.derivationLength - 4:
                     print("Deriving lstring copy")
@@ -273,17 +276,20 @@ class TreeBuilder:
                     # print("Deriving current lstring")
                     lstring = self.__lsystem.derive(lstring, iteration, 1)
    
-
-            elif snapshot_iteration == (SNAPSHOT_ITER_TO_GENERATE + 1): #change back to 2
+            # Wait until a few iteration have passed to allow for budding and growth to be turned off and the 
+            # geometry to be ready to be generated. Then derive the copied lstring to reset the tree generation
+            elif snapshot_iteration == (SNAPSHOT_ITER_TO_GENERATE + 1): # change back to 2??
                 snapshot_start = False
                 iteration = frozen_iteration
                 lstring = self.__lsystem.derive(frozen_lstring, iteration, 1)
                 print(f"Frozen lstring derived")
-                
+
+            # Just derive whichever lstring is last being used
             else:
                 lstring = self.__lsystem.derive(lstring, iteration, 1)
                 #print("lstring derived")
 
+            # Check
             if "%" in str(lstring):
                 print("PRUNING cuts found in string")
                 self.check_tree()
@@ -419,11 +425,13 @@ class TreeBuilder:
                         # CYAN: Untied primary branch acting as the replacement
                         marker = self.create_cylinder_mark(normal_vector, location, radius=radius, height=disc_height, color=[0, 255, 255, TRANSPARENCY])
 
+                    # Flag not being used yet
                     elif item_type == "vigor":
                         marker = self.create_cylinder_mark(normal_vector, location, radius=radius, height=disc_height, color=[255, 0, 0, TRANSPARENCY])
+
+                    # Flag not being used yet
                     elif item_type == "canopy":
                         marker = self.create_cylinder_mark(normal_vector, location, radius=radius, height=disc_height, color=[0, 0, 255, TRANSPARENCY])
-
 
                     scene.add_geometry(marker, node_name=f"marker_{n}")
                 

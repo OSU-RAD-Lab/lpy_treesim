@@ -106,6 +106,7 @@ class SimulationConfig(ABC):
                 return True
         return False
 
+    # Function added to check if a snapshot generation should be started
     def get_snapshot(self, current_iteration: int) -> bool:
         if current_iteration % self.num_iter_per_year == (self.num_iter_per_year - 1): #and current_iteration != 0:
             if current_iteration < self.derivation_length - 3:

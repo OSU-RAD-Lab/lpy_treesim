@@ -134,6 +134,8 @@ class TreeSimulationBase(ABC):
         # print(f'Base Iteration {self.current_iteration} Starting')
         # print(f'Base snapshot_iteration {self.snapshot_iteration}')
 
+        # copying the the data structures that will be changed by the setup 
+        # and conversion to a mesh file.
         if self.config.get_snapshot(self.current_iteration) and self.freeze_for_snapshot == False:
             print("deepcopying branch_hierarchy and map_names_to_branches")
             self.map_copy = copy.deepcopy(map_names_to_branches)
@@ -180,15 +182,17 @@ class TreeSimulationBase(ABC):
                         #self.end_growth = True
 
                     if self.snapshot_iteration >= 4:
-                        # Simulation ending - generate the cylinders by replacing make_cylinder with _ F
+                        # Start the process of converting to geometry -- not exactly sure
                         print("STARTING geometry")
                         self.generate_geometry = True
                         
 
                     self.snapshot_iteration += 1
 
+        # Logic for ending the tree simulation on the final year. Tree is generated without
+        # the snapshot logic.
         else:
-            # TODO: still getting no mesh errors for final tree generation
+            # Still getting no mesh errors for final tree generation
             if self.current_iteration >= self.config.derivation_length - 3:
                 # First, freeze budding (do not generate any new bud sites)
                 print("Final ENDING budding")
@@ -289,14 +293,16 @@ class TreeSimulationBase(ABC):
                 ltr_results = ltr.simulate_ltr_pruning(tcsa_cm2=tcsa, limb_metrics=limb_metrics, target_ltr=0.5)
 
                 
-                # Standard yearly structural pruning, this is where the changes marcus and forrest made interface
+                # Standard yearly structural pruning, this is where the pruning 
+                # changes marcus and forrest made iterface 
+                # (prune_tree function in /lpy_treesim/tie_prune/pruning_algo/prune_tree.py)
                 print("MARKING CUTS")
                 prune_tree(self,
                             branch_hierarchy=branch_hierarchy, 
                             map_names_to_branches=map_names_to_branches,
                             mark = True)
 
-            # Pruning without marking (LTR not run)
+            # Pruning without marking (LTR will not run)
             else:
                 print('PRUNING TREE WITHOUT MARKING')
                 prune_tree(self,
